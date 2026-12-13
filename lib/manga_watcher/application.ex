@@ -20,6 +20,8 @@ defmodule MangaWatcher.Application do
         {Phoenix.PubSub, name: MangaWatcher.PubSub},
         # Start Finch
         {Finch, name: MangaWatcher.Finch},
+        # Track pending LiveView events to log push_noop replies
+        MangaWatcherWeb.LiveSocketSerializer,
         # Start the Endpoint (http/https)
         MangaWatcherWeb.Endpoint
         # Start a worker by calling: MangaWatcher.Worker.start_link(arg)

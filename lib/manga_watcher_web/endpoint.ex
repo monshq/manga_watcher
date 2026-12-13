@@ -11,7 +11,14 @@ defmodule MangaWatcherWeb.Endpoint do
     same_site: "Lax"
   ]
 
-  socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
+  socket "/live", Phoenix.LiveView.Socket,
+    websocket: [
+      connect_info: [session: @session_options],
+      serializer: [
+        {Phoenix.Socket.V1.JSONSerializer, "~> 1.0.0"},
+        {MangaWatcherWeb.LiveSocketSerializer, "~> 2.0.0"}
+      ]
+    ]
 
   # Serve at "/" the static files from "priv/static" directory.
   #
