@@ -7,6 +7,9 @@ defmodule MangaWatcherWeb.MangaLive.Index do
   alias MangaWatcher.Manga.Updater
   alias MangaWatcher.MangaFilter
   alias MangaWatcherWeb.FilterPrefs
+  alias MangaWatcherWeb.MangaLive.MangaComponent
+
+  require Logger
 
   # tags that mirror a reading state, covered by the `is:` predicates
   @state_tags ["broken", "dormant"]
@@ -60,6 +63,7 @@ defmodule MangaWatcherWeb.MangaLive.Index do
     {base_filter, base_error} = parse(socket.assigns.base)
     applied_base = if show_all, do: MangaFilter.empty(), else: base_filter
     filter = MangaFilter.merge(applied_base, query_filter)
+    reset? = not is_nil(socket.assigns.query)
 
     socket
     |> assign(query: query, query_input: query, query_error: query_error, show_all: show_all)
@@ -67,7 +71,7 @@ defmodule MangaWatcherWeb.MangaLive.Index do
     |> assign(query_filter: query_filter, base_filter: base_filter)
     |> assign(:base_summary, base_summary(applied_base, query_filter))
     |> stream(:mangas, UserMangas.filter_mangas(socket.assigns.current_user.id, filter),
-      reset: true
+      reset: reset?
     )
   end
 
@@ -169,6 +173,23 @@ defmodule MangaWatcherWeb.MangaLive.Index do
     |> stream_insert(:mangas, manga)
     |> assign(:tags, list_tags())
     |> then(&{:noreply, &1})
+  end
+
+  @impl true
+  def handle_event("mark_as_read", %{"id" => id}, socket) do
+    user_id = socket.assigns.current_user.id
+    manga = UserMangas.get_manga!(user_id, id)
+    Logger.info("marking manga #{manga.name} as read")
+
+    {:ok, _user_manga} =
+      manga
+      |> UserMangas.user_manga!(user_id)
+      |> UserMangas.update_user_manga(%{last_read_chapter: manga.last_chapter})
+
+    # reload so tags dropped by the read (e.g. dormant) disappear right away
+    manga = UserMangas.get_manga!(user_id, manga.id)
+
+    {:noreply, stream_insert(socket, :mangas, manga)}
   end
 
   @impl true

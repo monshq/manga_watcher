@@ -111,17 +111,12 @@
       </div>
 
       <section class="min-w-full card-section" id="mangas" phx-update="stream">
-        <%= for {id, manga} <- @streams.mangas do %>
-          <.live_component
-            module={MangaWatcherWeb.MangaLive.MangaComponent}
-            id={id}
-            title={@page_title}
-            action={@live_action}
-            manga={manga}
-            user_id={@current_user.id}
-            patch={~p"/mangas/#{manga}/edit"}
-          />
-        <% end %>
+        <MangaComponent.manga_card
+          :for={{id, manga} <- @streams.mangas}
+          id={id}
+          manga={manga}
+          user_id={@current_user.id}
+        />
       </section>
     </div>
   </div>

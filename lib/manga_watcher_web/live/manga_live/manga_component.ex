@@ -1,12 +1,10 @@
 defmodule MangaWatcherWeb.MangaLive.MangaComponent do
-  alias MangaWatcher.PreviewUploader
-  use MangaWatcherWeb, :live_component
+  use MangaWatcherWeb, :html
 
+  alias MangaWatcher.PreviewUploader
   alias MangaWatcher.Series
   alias MangaWatcher.Series.Manga
   alias MangaWatcher.UserMangas
-
-  require Logger
 
   def edit_button(assigns) do
     ~H"""
@@ -66,8 +64,11 @@ defmodule MangaWatcherWeb.MangaLive.MangaComponent do
     UserMangas.user_manga!(manga, user_id).last_read_chapter
   end
 
-  @impl true
-  def render(assigns) do
+  attr :id, :string, required: true
+  attr :manga, Manga, required: true
+  attr :user_id, :integer, required: true
+
+  def manga_card(assigns) do
     ~H"""
     <card id={@id} class="bg-base-2 flex flex-row">
       <.link
@@ -99,8 +100,9 @@ defmodule MangaWatcherWeb.MangaLive.MangaComponent do
         <div class="mb-2 mr-2 flex justify-end md:gap-4 gap-1 flex-row whitespace-nowrap">
           <%= if @manga.last_chapter != last_read_chapter(@manga, @user_id) do %>
             <button
+              type="button"
               phx-click="mark_as_read"
-              phx-target={@myself}
+              phx-value-id={@manga.id}
               class="inline-flex items-center gap-x-2 text-sm font-semibold rounded-lg border border-transparent text-blue-800 hover:text-blue-800 disabled:opacity-50 disabled:pointer-events-none dark:text-blue-500 dark:hover:text-blue-400 dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600"
             >
               ✔️ Mark as read
@@ -111,21 +113,5 @@ defmodule MangaWatcherWeb.MangaLive.MangaComponent do
       </div>
     </card>
     """
-  end
-
-  @impl true
-  def handle_event("mark_as_read", _value, socket) do
-    manga = socket.assigns.manga
-    Logger.info("marking manga #{manga.name} as read")
-
-    {:ok, user_manga} =
-      manga
-      |> UserMangas.user_manga!(socket.assigns.user_id)
-      |> UserMangas.update_user_manga(%{last_read_chapter: manga.last_chapter})
-
-    # reload so tags dropped by the read (e.g. dormant) disappear right away
-    manga = UserMangas.get_manga!(user_manga.user_id, manga.id)
-
-    {:noreply, assign(socket, :manga, manga)}
   end
 end

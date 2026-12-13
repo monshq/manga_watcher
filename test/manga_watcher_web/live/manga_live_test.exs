@@ -114,6 +114,25 @@ defmodule MangaWatcherWeb.MangaLiveTest do
       assert NaiveDateTime.compare(updated_um.last_read_at, user_manga.last_read_at) in [:gt, :eq]
     end
 
+    test "marks manga as read after resetting the stream via filter", %{
+      conn: conn,
+      manga: manga,
+      user: user
+    } do
+      manga = tag_manga(manga, "seinen")
+      {:ok, index_live, _html} = live(conn, ~p"/mangas")
+
+      index_live |> element("#filter-toggle") |> render_click()
+      index_live |> form("#filter-query-form", q: "seinen") |> render_submit()
+      assert_patch(index_live, ~p"/mangas?q=seinen")
+
+      refute index_live |> element("#mangas-#{manga.id} button", "Mark as read") |> render_click() =~
+               "Mark as read"
+
+      assert UserMangas.user_manga!(Series.get_manga!(manga.id), user.id).last_read_chapter ==
+               manga.last_chapter
+    end
+
     test "marks manga as read only for the current user", %{conn: conn, user: user} do
       # the other user follows first, so their record comes first in the preload
       other = MangaWatcher.AccountsFixtures.user_fixture()
