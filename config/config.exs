@@ -68,7 +68,11 @@ config :logger, :console,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
+config :ex_aws, http_client: ExAws.Request.Req
+config :swoosh, :api_client, Swoosh.ApiClient.Req
+
 config :waffle,
+  http_client: Waffle.HTTPClient.Req,
   storage: Waffle.Storage.Local,
   bucket: "local-bucket",
   storage_dir: "images",
