@@ -7,7 +7,6 @@ import Config
 # before starting your production server.
 config :manga_watcher, MangaWatcherWeb.Endpoint,
   cache_static_manifest: "priv/static/cache_manifest.json",
-  check_origin: false,
   show_sensitive_data_on_connection_error: false
 
 # Do not print debug messages in production

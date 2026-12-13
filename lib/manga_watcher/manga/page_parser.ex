@@ -1,4 +1,5 @@
 defmodule MangaWatcher.Manga.PageParser do
+  alias MangaWatcher.Series.LockedChapters
   alias MangaWatcher.Series.Website
 
   @behaviour __MODULE__
@@ -20,7 +21,7 @@ defmodule MangaWatcher.Manga.PageParser do
         _ -> nil
       end
 
-    locked = locked_chapters(page, website.locked_regex)
+    locked = LockedChapters.extract!(page, website.locked_regex)
 
     last_chapter =
       doc
@@ -107,20 +108,8 @@ defmodule MangaWatcher.Manga.PageParser do
   end
 
   defp diagnose_locked(page, regex) do
-    chapters = locked_chapters(page, regex) |> Enum.sort(:desc)
+    chapters = LockedChapters.extract!(page, regex) |> Enum.sort(:desc)
     %{matches: length(chapters), chapters: chapters}
-  end
-
-  defp locked_chapters(_page, regex) when regex in [nil, ""], do: MapSet.new()
-
-  defp locked_chapters(page, regex) do
-    regex
-    |> Regex.compile!()
-    |> Regex.scan(page, capture: :all_but_first)
-    |> MapSet.new(fn
-      [chapter | _] -> String.to_integer(chapter)
-      [] -> raise ArgumentError, "locked regex must capture the chapter number in a group"
-    end)
   end
 
   defp safely(fun) do

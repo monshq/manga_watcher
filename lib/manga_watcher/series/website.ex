@@ -3,6 +3,7 @@ defmodule MangaWatcher.Series.Website do
   import Ecto.Changeset
 
   alias MangaWatcher.Repo
+  alias MangaWatcher.Series.LockedChapters
   alias MangaWatcher.Utils
 
   schema "websites" do
@@ -29,9 +30,9 @@ defmodule MangaWatcher.Series.Website do
   end
 
   defp validate_regex(field, value) do
-    case Regex.compile(value) do
-      {:ok, _} -> []
-      {:error, {reason, at}} -> [{field, "is not a valid regex: #{reason} at #{at}"}]
+    case LockedChapters.validate(value) do
+      :ok -> []
+      {:error, reason} -> [{field, reason}]
     end
   end
 
