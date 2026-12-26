@@ -59,7 +59,7 @@ window.addEventListener("mw:set-value", ({ target, detail }) => {
   target.dispatchEvent(new Event("input", { bubbles: true }))
 })
 
-// Show the loading bar on live navigation and form submits that take a while
+// Show the loading bar on live navigation that takes a while
 let pageLoadingTimer
 window.addEventListener("phx:page-loading-start", () => {
   clearTimeout(pageLoadingTimer)

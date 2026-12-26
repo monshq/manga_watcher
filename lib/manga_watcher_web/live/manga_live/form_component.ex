@@ -23,7 +23,8 @@ defmodule MangaWatcherWeb.MangaLive.FormComponent do
             {if @action == :edit, do: @manga.name, else: "Add manga"}
           </h2>
           <p :if={@action == :edit} class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {host(@manga)}, latest chapter {@manga.last_chapter}
+            {host(@manga)},
+            <span class="whitespace-nowrap">latest chapter {@manga.last_chapter}</span>
           </p>
         </div>
       </header>

@@ -87,7 +87,7 @@
             <.link
               id="filter-show-all"
               patch={index_path(assigns, show_all: not @show_all)}
-              class="px-3 py-2 font-semibold text-accent hover:underline dark:text-accent-light whitespace-nowrap"
+              class="-ml-3 px-3 py-2 font-semibold text-accent hover:underline sm:ml-0 dark:text-accent-light whitespace-nowrap"
             >
               {if @show_all, do: "Use default", else: "Ignore default"}
             </.link>
