@@ -5,21 +5,26 @@ defmodule MangaWatcherWeb.UserSettingsLive do
 
   def render(assigns) do
     ~H"""
-    <section class="max-w-sm mx-auto px-5 text-primary bg-base-2">
-      <.header class="text-center my-5">
-        Account Settings
-        <:subtitle>Manage your account email address and password settings</:subtitle>
-      </.header>
+    <section class="mx-auto w-full max-w-4xl px-2 py-4 text-primary sm:px-6 sm:py-10 md:px-0">
+      <h1 class="mb-4 px-2 text-xl font-semibold sm:px-0">Account settings</h1>
 
-      <div class="space-y-12 divide-y">
-        <div>
-          <.simple_form
+      <div class="grid items-start gap-4 md:grid-cols-2 md:gap-6">
+        <.panel title="Email">
+          <.form
             for={@email_form}
             id="email_form"
+            class="space-y-5"
             phx-submit="update_email"
             phx-change="validate_email"
           >
-            <.input field={@email_form[:email]} type="email" label="Email" required />
+            <.input
+              field={@email_form[:email]}
+              type="email"
+              label="Email address"
+              hint="We'll send a link to the new address to confirm the change."
+              autocomplete="email"
+              required
+            />
             <.input
               field={@email_form[:current_password]}
               name="current_password"
@@ -27,35 +32,24 @@ defmodule MangaWatcherWeb.UserSettingsLive do
               type="password"
               label="Current password"
               value={@email_form_current_password}
+              autocomplete="current-password"
               required
             />
-            <:actions>
-              <.button phx-disable-with="Changing...">Change Email</.button>
-            </:actions>
-          </.simple_form>
-        </div>
-        <div>
-          <.simple_form
+            <.button type="submit" phx-disable-with="Changing…">Change Email</.button>
+          </.form>
+        </.panel>
+
+        <.panel title="Password">
+          <.form
             for={@password_form}
             id="password_form"
+            class="space-y-5"
             action={~p"/users/log_in?_action=password_updated"}
             method="post"
             phx-change="validate_password"
             phx-submit="update_password"
             phx-trigger-action={@trigger_submit}
           >
-            <input
-              name={@password_form[:email].name}
-              type="hidden"
-              id="hidden_user_email"
-              value={@current_email}
-            />
-            <.input field={@password_form[:password]} type="password" label="New password" required />
-            <.input
-              field={@password_form[:password_confirmation]}
-              type="password"
-              label="Confirm new password"
-            />
             <.input
               field={@password_form[:current_password]}
               name="current_password"
@@ -63,14 +57,44 @@ defmodule MangaWatcherWeb.UserSettingsLive do
               label="Current password"
               id="current_password_for_password"
               value={@current_password}
+              autocomplete="current-password"
               required
             />
-            <:actions>
-              <.button phx-disable-with="Changing...">Change Password</.button>
-            </:actions>
-          </.simple_form>
-        </div>
+            <.input
+              field={@password_form[:password]}
+              type="password"
+              label="New password"
+              autocomplete="new-password"
+              required
+            />
+            <.input
+              field={@password_form[:password_confirmation]}
+              type="password"
+              label="Confirm new password"
+              autocomplete="new-password"
+            />
+            <.button type="submit" phx-disable-with="Changing…">Change Password</.button>
+            <input
+              name={@password_form[:email].name}
+              type="hidden"
+              id="hidden_user_email"
+              value={@current_email}
+            />
+          </.form>
+        </.panel>
       </div>
+    </section>
+    """
+  end
+
+  attr :title, :string, required: true
+  slot :inner_block, required: true
+
+  defp panel(assigns) do
+    ~H"""
+    <section class="rounded-xl border border-gray-300 bg-base-2 p-4 shadow-sm dark:border-slate-700 sm:p-6">
+      <h2 class="mb-4 text-lg font-semibold">{@title}</h2>
+      {render_slot(@inner_block)}
     </section>
     """
   end
