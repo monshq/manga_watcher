@@ -7,14 +7,9 @@
     <.live_title>
       {assigns[:page_title] || "MangaWatcher"}
     </.live_title>
-    <%!-- the light one is last, browsers that ignore the media attribute use it --%>
-    <link
-      rel="icon"
-      type="image/png"
-      href={~p"/images/favicon_dark.png"}
-      media="(prefers-color-scheme: dark)"
-    />
-    <link rel="icon" type="image/png" href="/favicon.ico" media="(prefers-color-scheme: light)" />
+    <%!-- the svg switches colour with the system theme, the ico is for browsers without svg icons --%>
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href={~p"/images/favicon.svg"} />
     <link phx-track-static rel="stylesheet" href={~p"/assets/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
     </script>
