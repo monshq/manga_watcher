@@ -4,7 +4,7 @@ defmodule MangaWatcher.Repo.Migrations.CreateMangas do
   def change do
     create table(:mangas) do
       add :name, :string
-      add :url, :string, unique: true
+      add :url, :string
       add :last_read_chapter, :integer
       add :last_chapter, :integer
 
