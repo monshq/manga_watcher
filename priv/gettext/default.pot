@@ -11,8 +11,8 @@
 msgid ""
 msgstr ""
 
-#: lib/manga_watcher_web/components/core_components.ex:82
-#: lib/manga_watcher_web/components/core_components.ex:134
+#: lib/manga_watcher_web/components/core_components.ex:81
+#: lib/manga_watcher_web/components/core_components.ex:133
 #, elixir-autogen, elixir-format
 msgid "close"
 msgstr ""
