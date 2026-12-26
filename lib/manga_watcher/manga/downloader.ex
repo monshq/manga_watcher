@@ -8,6 +8,8 @@ defmodule MangaWatcher.Manga.Downloader do
           body: term()
         }
 
+  @user_agent "MangaWatcher/1.0.0"
+
   @behaviour __MODULE__
   @callback download(url :: String.t()) :: {:ok, binary()} | {:error, term()}
   @callback download(url :: String.t(), referer :: String.t()) ::
@@ -16,17 +18,15 @@ defmodule MangaWatcher.Manga.Downloader do
 
   @spec download(String.t(), String.t()) :: {:ok, binary} | {:error, atom}
   def download(url, referer \\ "") do
-    case fetch(url, referer: referer) do
-      {:ok, %{status: 200, body: body}} ->
-        {:ok, body}
-
-      {:ok, %{status: status}} ->
-        {:error, "wrong response code: #{status}"}
-
-      {:error, e} ->
-        {:error, e}
-    end
+    url |> fetch(referer: referer) |> page_body()
   end
+
+  @doc "Turns a `fetch/2` result into a `download/2` one."
+  def page_body({:ok, %{status: 200, body: body}}), do: {:ok, body}
+  def page_body({:ok, %{status: status}}), do: {:error, "wrong response code: #{status}"}
+  def page_body({:error, e}), do: {:error, e}
+
+  def user_agent, do: @user_agent
 
   @doc """
   Performs the same request as `download/2`, but returns the whole response
@@ -41,7 +41,7 @@ defmodule MangaWatcher.Manga.Downloader do
     request =
       Req.new(
         url: url,
-        headers: [{"Referer", opts[:referer] || ""}, {"User-Agent", "MangaWatcher/1.0.0"}],
+        headers: [{"Referer", opts[:referer] || ""}, {"User-Agent", @user_agent}],
         redirect_trusted: true
       )
 

@@ -8,6 +8,7 @@
 import Config
 
 config :manga_watcher, :page_downloader, MangaWatcher.Manga.Downloader
+config :manga_watcher, :browser_downloader, MangaWatcher.Manga.BrowserDownloader
 
 config :manga_watcher, :same_host_interval, 500
 

@@ -28,6 +28,16 @@ defmodule MangaWatcherWeb.Api.AgentControllerTest do
       assert resp["html"] =~ "chapterlist"
     end
 
+    test "accepts the browser option", %{conn: conn} do
+      params = %{url: hd(@urls), browser: true}
+
+      assert %{"browser" => true} =
+               conn |> post(~p"/api/agent/probe", params) |> json_response(200)
+
+      params = %{url: hd(@urls), browser: "yes"}
+      assert %{"error" => _} = conn |> post(~p"/api/agent/probe", params) |> json_response(400)
+    end
+
     test "requires url", %{conn: conn} do
       assert %{"error" => _} = conn |> post(~p"/api/agent/probe", %{}) |> json_response(400)
     end

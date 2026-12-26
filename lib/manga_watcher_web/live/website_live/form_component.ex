@@ -27,6 +27,11 @@ defmodule MangaWatcherWeb.WebsiteLive.FormComponent do
           type="text"
           label="Locked chapters regex (optional, captures chapter numbers in raw html)"
         />
+        <.input
+          field={@form[:use_browser]}
+          type="checkbox"
+          label="Download pages with the browser (for websites that block the app)"
+        />
         <:actions>
           <.button phx-disable-with="Saving...">Save Website</.button>
         </:actions>

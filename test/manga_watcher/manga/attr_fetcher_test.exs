@@ -60,6 +60,31 @@ defmodule MangaWatcher.Manga.AttrFetcherTest do
   end
 
   describe "fetch/2" do
+    test "downloads the page with the browser when the website needs it" do
+      website_fixture(base_url: "blocked.com", use_browser: true)
+
+      MangaWatcher.BrowserDownloaderMock
+      |> expect(:download, fn "https://blocked.com/manga/1" -> {:ok, "<html>page</html>"} end)
+
+      # the preview does not go through the browser
+      MangaWatcher.DownloaderMock
+      |> expect(:download, fn "https://cdn.blocked.com/1.png", _ -> {:ok, @preview_image} end)
+
+      MangaWatcher.PageParserMock
+      |> expect(:parse, fn "<html>page</html>", _website ->
+        {:ok, %{name: "Blocked", last_chapter: 7, preview: "https://cdn.blocked.com/1.png"}}
+      end)
+
+      deps = %{
+        downloader: MangaWatcher.DownloaderMock,
+        browser_downloader: MangaWatcher.BrowserDownloaderMock,
+        page_parser: MangaWatcher.PageParserMock
+      }
+
+      assert {:ok, %{last_chapter: 7}} =
+               AttrFetcher.fetch(%{url: "https://blocked.com/manga/1"}, deps)
+    end
+
     test "successfully finds website, parses page, and stores preview" do
       manga_attrs = %{
         url: "https://mangasource.com/manga/1"

@@ -14,6 +14,8 @@ defmodule MangaWatcher.Series.Website do
     # regex over the raw page html capturing numbers of chapters that are not
     # readable yet (early access), they are ignored when finding the last chapter
     field :locked_regex, :string
+    # pages are downloaded with MangaWatcher.Manga.BrowserDownloader, previews are not
+    field :use_browser, :boolean, default: false
 
     timestamps()
   end
@@ -21,8 +23,15 @@ defmodule MangaWatcher.Series.Website do
   @doc false
   def changeset(website, attrs) do
     website
-    |> cast(attrs, [:base_url, :title_regex, :links_regex, :preview_regex, :locked_regex])
-    |> validate_required([:base_url, :title_regex, :links_regex, :preview_regex])
+    |> cast(attrs, [
+      :base_url,
+      :title_regex,
+      :links_regex,
+      :preview_regex,
+      :locked_regex,
+      :use_browser
+    ])
+    |> validate_required([:base_url, :title_regex, :links_regex, :preview_regex, :use_browser])
     |> validate_change(:locked_regex, &validate_regex/2)
     |> normalize_url()
     |> unsafe_validate_unique(:base_url, Repo)

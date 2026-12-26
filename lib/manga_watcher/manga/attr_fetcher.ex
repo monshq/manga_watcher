@@ -39,7 +39,9 @@ defmodule MangaWatcher.Manga.AttrFetcher do
     if AsuraApi.handles?(url) do
       AsuraApi.fetch(url, deps.downloader)
     else
-      with {:ok, html_content} <- deps.downloader.download(url) do
+      downloader = if website.use_browser, do: deps.browser_downloader, else: deps.downloader
+
+      with {:ok, html_content} <- downloader.download(url) do
         deps.page_parser.parse(html_content, website)
       end
     end
@@ -147,6 +149,7 @@ defmodule MangaWatcher.Manga.AttrFetcher do
   defp default_deps do
     %{
       downloader: Application.get_env(:manga_watcher, :page_downloader),
+      browser_downloader: Application.get_env(:manga_watcher, :browser_downloader),
       page_parser: MangaWatcher.Manga.PageParser
     }
   end

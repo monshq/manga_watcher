@@ -4,12 +4,13 @@ defmodule MangaWatcher.SourcesTest do
   import Mox
   import MangaWatcher.SeriesFixtures
 
+  alias MangaWatcher.BrowserDownloaderMock
   alias MangaWatcher.DownloaderMock
   alias MangaWatcher.Repo
   alias MangaWatcher.Series
   alias MangaWatcher.Sources
 
-  @deps %{downloader: DownloaderMock}
+  @deps %{downloader: DownloaderMock, browser_downloader: BrowserDownloaderMock}
   @page File.read!("test/support/fixtures/website_pages/asuratoon.html")
   @selectors %{
     title: "h1.entry-title",
@@ -48,7 +49,7 @@ defmodule MangaWatcher.SourcesTest do
       serve()
       website_fixture(base_url: "asuratoon.com")
 
-      assert {:ok, result} = Sources.probe("https://asuratoon.com/manga/a", @deps)
+      assert {:ok, result} = Sources.probe("https://asuratoon.com/manga/a", [], @deps)
 
       assert result.verdict == :ok
       assert result.status == 200
@@ -61,7 +62,7 @@ defmodule MangaWatcher.SourcesTest do
       serve(%{"https://blocked.com/m" => {403, "text/html", "<title>Just a moment...</title>"}})
 
       assert {:ok, %{verdict: :cloudflare, status: 403, existing_source: nil}} =
-               Sources.probe("https://blocked.com/m", @deps)
+               Sources.probe("https://blocked.com/m", [], @deps)
     end
   end
 
@@ -69,7 +70,7 @@ defmodule MangaWatcher.SourcesTest do
     test "reports parsed attributes for working selectors" do
       serve()
 
-      assert [report, _] = Sources.test(@urls, @selectors, @deps)
+      assert [report, _] = Sources.test(@urls, @selectors, [], @deps)
 
       assert report.ok
       assert report.errors == []
@@ -82,7 +83,7 @@ defmodule MangaWatcher.SourcesTest do
       serve()
       selectors = %{title: "h1, h2", links: "nav a", preview: ".missing img"}
 
-      assert [report] = Sources.test(["https://asuratoon.com/manga/a"], selectors, @deps)
+      assert [report] = Sources.test(["https://asuratoon.com/manga/a"], selectors, [], @deps)
 
       refute report.ok
       assert Enum.any?(report.errors, &(&1 =~ "title selector matched"))
@@ -94,13 +95,13 @@ defmodule MangaWatcher.SourcesTest do
       serve()
 
       assert [report] =
-               Sources.test([hd(@urls)], %{@selectors | locked: "chapter-(81)"}, @deps)
+               Sources.test([hd(@urls)], %{@selectors | locked: "chapter-(81)"}, [], @deps)
 
       assert report.ok
       assert report.locked == %{matches: 1, chapters: [81]}
       assert report.links.max_chapter == 80
 
-      assert [report] = Sources.test([hd(@urls)], %{@selectors | locked: "chapter-81"}, @deps)
+      assert [report] = Sources.test([hd(@urls)], %{@selectors | locked: "chapter-81"}, [], @deps)
 
       refute report.ok
       assert [error] = report.errors
@@ -113,7 +114,7 @@ defmodule MangaWatcher.SourcesTest do
 
       serve(%{preview => {200, "text/html", "<html>no hotlinking</html>"}})
 
-      assert [report] = Sources.test(["https://asuratoon.com/manga/a"], @selectors, @deps)
+      assert [report] = Sources.test(["https://asuratoon.com/manga/a"], @selectors, [], @deps)
 
       refute report.ok
       assert [error] = report.errors
@@ -125,7 +126,7 @@ defmodule MangaWatcher.SourcesTest do
         "https://asuratoon.com/manga/a" => {503, "text/html", "<title>Just a moment</title>"}
       })
 
-      assert [report] = Sources.test(["https://asuratoon.com/manga/a"], @selectors, @deps)
+      assert [report] = Sources.test(["https://asuratoon.com/manga/a"], @selectors, [], @deps)
 
       refute report.ok
       assert report.verdict == :cloudflare
@@ -136,7 +137,7 @@ defmodule MangaWatcher.SourcesTest do
       stub(DownloaderMock, :fetch, fn _url, _opts -> {:error, %RuntimeError{message: "boom"}} end)
 
       assert [%{ok: false, verdict: :fetch_error, errors: ["boom"]}] =
-               Sources.test(["https://asuratoon.com/manga/a"], @selectors, @deps)
+               Sources.test(["https://asuratoon.com/manga/a"], @selectors, [], @deps)
     end
   end
 
@@ -147,7 +148,7 @@ defmodule MangaWatcher.SourcesTest do
       assert {:ok, :created, source, [_, _]} =
                Sources.save("asuratoon.com", @selectors, @urls, [], @deps)
 
-      assert source == %{host: "asuratoon.com", selectors: @selectors}
+      assert source == %{host: "asuratoon.com", selectors: @selectors, browser: false}
       assert Series.get_website_by_host("asuratoon.com").links_regex == "#chapterlist a"
     end
 
@@ -234,6 +235,68 @@ defmodule MangaWatcher.SourcesTest do
 
       assert %{kind: :existing, ok: false} = List.last(reports)
       assert Series.get_website_by_host("asuratoon.com").title_regex == "h1.old"
+    end
+  end
+
+  describe "browser option" do
+    # the app itself is blocked, only previews are served to it
+    defp serve_browser_only do
+      stub(DownloaderMock, :fetch, fn url, _opts ->
+        if String.ends_with?(url, ".png"),
+          do: {:ok, page(url, 200, "image/png", "png")},
+          else: {:ok, page(url, 403, "text/html", "<title>Attention Required!</title>")}
+      end)
+
+      stub(BrowserDownloaderMock, :fetch, fn url, opts ->
+        assert opts[:guard]
+        {:ok, page(url, 200, "text/html", @page)}
+      end)
+    end
+
+    defp page(url, status, content_type, body),
+      do: %{status: status, url: url, headers: %{"content-type" => [content_type]}, body: body}
+
+    test "downloads pages with the browser, previews without it" do
+      serve_browser_only()
+      url = hd(@urls)
+
+      assert {:ok, %{verdict: :cloudflare, browser: false}} = Sources.probe(url, [], @deps)
+      assert {:ok, %{verdict: :ok, browser: true}} = Sources.probe(url, [browser: true], @deps)
+
+      assert [%{ok: false}] = Sources.test([url], @selectors, [], @deps)
+      assert [%{ok: true}] = Sources.test([url], @selectors, [browser: true], @deps)
+    end
+
+    test "is saved with a new website" do
+      serve_browser_only()
+
+      assert {:ok, :created, %{browser: true}, _} =
+               Sources.save("asuratoon.com", @selectors, @urls, [browser: true], @deps)
+
+      assert Series.get_website_by_host("asuratoon.com").use_browser
+    end
+
+    test "defaults to the setting of the existing website" do
+      serve_browser_only()
+      website = website_fixture(base_url: "asuratoon.com", use_browser: true)
+
+      assert {:ok, %{verdict: :ok, browser: true}} = Sources.probe(hd(@urls), [], @deps)
+      assert [%{ok: true}] = Sources.test([hd(@urls)], @selectors, [], @deps)
+
+      assert {:ok, :updated, %{browser: true}, _} =
+               Sources.save("asuratoon.com", @selectors, @urls, [confirm: true], @deps)
+
+      assert Repo.reload!(website).use_browser
+    end
+
+    test "change needs a confirmation" do
+      serve_browser_only()
+      website = website_fixture(base_url: "asuratoon.com")
+
+      assert {:error, :needs_confirmation, %{current_browser: false, proposed_browser: true}} =
+               Sources.save("asuratoon.com", @selectors, @urls, [browser: true], @deps)
+
+      refute Repo.reload!(website).use_browser
     end
   end
 

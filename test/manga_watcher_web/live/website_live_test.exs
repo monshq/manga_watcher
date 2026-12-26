@@ -14,7 +14,8 @@ defmodule MangaWatcherWeb.WebsiteLiveTest do
     base_url: "https://some.updated.base.url",
     title_regex: "some updated title_regex",
     links_regex: "some updated links_regex",
-    preview_regex: "some updated preview_regex"
+    preview_regex: "some updated preview_regex",
+    use_browser: true
   }
   @invalid_attrs %{base_url: nil, title_regex: nil, links_regex: nil, preview_regex: nil}
 
@@ -87,6 +88,7 @@ defmodule MangaWatcherWeb.WebsiteLiveTest do
       html = render(index_live)
       assert html =~ "Website updated successfully"
       assert html =~ "some.updated.base.url"
+      assert MangaWatcher.Series.get_website!(website.id).use_browser
     end
 
     test "deletes website in listing", %{conn: conn, website: website} do

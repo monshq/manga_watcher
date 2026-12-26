@@ -17,6 +17,13 @@ import Config
 # Alternatively, you can use `mix phx.gen.release` to generate a `bin/server`
 # script that automatically sets the env var above.
 
+# optional, only needed for websites with the "use browser" setting
+if browser_url = config_env() != :test && System.get_env("BROWSER_URL") do
+  config :manga_watcher, MangaWatcher.Manga.BrowserDownloader,
+    url: browser_url,
+    token: System.fetch_env!("BROWSER_TOKEN")
+end
+
 if config_env() == :prod do
   config :manga_watcher, MangaWatcher.Repo,
     username: System.fetch_env!("DB_USERNAME"),

@@ -24,8 +24,11 @@ Your job is to find selectors that work and save them through the app api.
   blocked for the app. Always use `/probe` and `/test`.
 - **Nothing is done until `/test` says `"ok": true`.** Your reading of the
   html is a guess, the app's parser decides.
-- If a page is blocked or rendered by javascript, **stop and report it**. It
-  can't be fixed with selectors.
+- If a page is blocked (`cloudflare` or `http_error` with status 403), probe it
+  once more with `"browser": true`: the app then downloads it with a separate
+  browser service. If that is blocked too, or the page is rendered by
+  javascript, **stop and report it**. It can't be fixed with selectors.
+- Use the browser only for sites that block the app without it.
 - New sources are saved directly. **Updating an existing source needs the
   user's explicit approval** (see step 6).
 
@@ -37,10 +40,15 @@ app downloads pages and previews, use `curl --max-time 180`.
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `POST /probe` | `{"url": ...}` | `verdict`, `reason`, `status`, `final_url`, `host`, `existing_source`, `html` |
-| `POST /test` | `{"urls": [...], "selectors": {"title", "links", "preview", "locked"?}}` | `ok` and one report per url |
-| `PUT /sources/<host>` | `{"selectors": {...}, "verified_urls": [...], "confirm": false}` | 201 created, 200 updated, 409 needs confirmation, 422 tests failed, 400 bad input |
+| `POST /probe` | `{"url": ..., "browser"?: true}` | `verdict`, `reason`, `browser`, `status`, `final_url`, `host`, `existing_source`, `html` |
+| `POST /test` | `{"urls": [...], "selectors": {"title", "links", "preview", "locked"?}, "browser"?: true}` | `ok` and one report per url |
+| `PUT /sources/<host>` | `{"selectors": {...}, "verified_urls": [...], "browser"?: true, "confirm": false}` | 201 created, 200 updated, 409 needs confirmation, 422 tests failed, 400 bad input |
 | `GET /sources` | | all sources with `mangas`, `broken` counts and `sample_urls` |
+
+`browser` tells how pages are downloaded (previews never use it). When omitted,
+the setting of the existing source is used, `false` for a new one. If the probe
+needed it, send it to `/test` and `PUT /sources` as well, it is saved with the
+source. The browser never runs scripts, so it can't help with `js_rendered`.
 
 `verdict` is one of `ok`, `http_error`, `cloudflare`, `captcha`, `js_rendered`
 (`/test` also uses `fetch_error`).
@@ -108,7 +116,8 @@ If they gave a site root, ask for a manga page.
    python3 -c 'import json; d = json.load(open("/tmp/mw_probe.json")); open("/tmp/mw_page.html", "w").write(d.pop("html", "")); print(json.dumps(d, indent=1))'
    ```
 
-   - `verdict` not `ok` → stop, report `verdict` and `reason` (see "Reporting").
+   - `verdict` is `cloudflare` or a 403 → probe again with `"browser": true`.
+   - `verdict` still not `ok` → stop, report `verdict` and `reason` (see "Reporting").
    - `final_url` on a different host than `host` → the site moved. Tell the
      user and suggest adding the manga with the new domain instead; the source
      must be for the host of the url that will be stored.
@@ -161,7 +170,7 @@ If they gave a site root, ask for a manga page.
 
    - **201** → created, report success.
    - **409** → the source exists. Show the user `current` vs `proposed`
-     selectors and a short summary of the reports, and ask whether to update.
+     selectors (and `current_browser` vs `proposed_browser` if they differ) and a short summary of the reports, and ask whether to update.
      Only after the user explicitly agrees, repeat the request with
      `"confirm": true`. Updating also clears the "broken" state of the site's
      mangas so they are polled again.
@@ -183,7 +192,8 @@ and for each tested url the parsed title, latest chapter and preview url.
 
 When it can't be done, say why in plain words:
 
-- `cloudflare` / `captcha` - the site only serves pages to real browsers;
+- `cloudflare` / `captcha` - the site only serves pages to real browsers
+  (say whether the app's browser was tried);
 - `js_rendered` - the site builds the page with javascript, there is no
   content in the html the app downloads;
 - chapter links have no `chapter-N` / `Chapter N` pattern - the app's parser

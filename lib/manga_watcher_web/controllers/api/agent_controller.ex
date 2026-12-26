@@ -13,21 +13,26 @@ defmodule MangaWatcherWeb.Api.AgentController do
     json(conn, %{sources: Sources.list()})
   end
 
-  def probe(conn, %{"url" => url}) when is_binary(url) do
-    case Sources.probe(url) do
-      {:ok, result} -> json(conn, result)
+  def probe(conn, %{"url" => url} = params) when is_binary(url) do
+    with {:ok, browser} <- parse_browser(params),
+         {:ok, result} <- Sources.probe(url, browser: browser) do
+      json(conn, result)
+    else
+      {:error, :invalid_browser} -> error(conn, 400, "browser must be true or false")
       {:error, e} -> error(conn, 422, message(e))
     end
   end
 
   def probe(conn, _params), do: error(conn, 400, "url is required")
 
-  def test(conn, %{"urls" => urls, "selectors" => selectors}) do
+  def test(conn, %{"urls" => urls, "selectors" => selectors} = params) do
     with :ok <- validate_test_urls(urls),
+         {:ok, browser} <- parse_browser(params),
          {:ok, selectors} <- parse_selectors(selectors) do
-      reports = Sources.test(urls, selectors)
+      reports = Sources.test(urls, selectors, browser: browser)
       json(conn, %{ok: Enum.all?(reports, & &1.ok), reports: reports})
     else
+      {:error, :invalid_browser} -> error(conn, 400, "browser must be true or false")
       {:error, msg} -> error(conn, 400, msg)
     end
   end
@@ -35,15 +40,19 @@ defmodule MangaWatcherWeb.Api.AgentController do
   def test(conn, _params), do: error(conn, 400, "urls and selectors are required")
 
   def save(conn, %{"host" => host} = params) do
-    case parse_selectors(params["selectors"]) do
-      {:ok, selectors} -> save_source(conn, host, selectors, params)
+    with {:ok, browser} <- parse_browser(params),
+         {:ok, selectors} <- parse_selectors(params["selectors"]) do
+      save_source(conn, host, selectors, browser, params)
+    else
+      {:error, :invalid_browser} -> error(conn, 400, "browser must be true or false")
       {:error, msg} -> error(conn, 400, msg)
     end
   end
 
-  defp save_source(conn, host, selectors, params) do
+  defp save_source(conn, host, selectors, browser, params) do
     case Sources.save(host, selectors, params["verified_urls"],
-           confirm: params["confirm"] == true
+           confirm: params["confirm"] == true,
+           browser: browser
          ) do
       {:ok, action, source, reports} ->
         conn
@@ -64,6 +73,14 @@ defmodule MangaWatcherWeb.Api.AgentController do
 
       {:error, %Ecto.Changeset{} = changeset} ->
         error(conn, 422, changeset_errors(changeset))
+    end
+  end
+
+  # nil means that the setting of the existing source is used
+  defp parse_browser(params) do
+    case params["browser"] do
+      browser when is_boolean(browser) or is_nil(browser) -> {:ok, browser}
+      _ -> {:error, :invalid_browser}
     end
   end
 
