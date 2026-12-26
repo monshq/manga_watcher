@@ -54,6 +54,8 @@ defmodule MangaWatcherWeb do
       use Phoenix.LiveView,
         layout: {MangaWatcherWeb.Layouts, :app}
 
+      on_mount MangaWatcherWeb.StaticChanged
+
       unquote(html_helpers())
     end
   end

@@ -1,4 +1,14 @@
 <.flash_group flash={@flash} />
+<%!-- the empty href reloads the page even if the old script doesn't have the hook --%>
+<.flash
+  :if={assigns[:static_changed?]}
+  id="static-changed"
+  kind={:info}
+  title="The app was updated"
+  phx-hook="ReloadPage"
+>
+  <a href="" class="font-semibold underline">Reload the page</a> to get the new version.
+</.flash>
 
 <section class="min-h-screen flex flex-col items-center">
   <.global_header current_user={@current_user} />

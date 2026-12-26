@@ -22,6 +22,7 @@ import { bindNavbarHamburger } from "./menu"
 import { Socket } from "phoenix"
 import { LiveSocket } from "phoenix_live_view"
 import { TagInput } from "./tag_input"
+import { ReloadPage } from "./reload_page"
 import { bindImageFallback } from "./image_fallback"
 
 let Hooks = {};
@@ -32,6 +33,7 @@ Hooks.NavbarMenu = {
 }
 
 Hooks.TagInput = TagInput
+Hooks.ReloadPage = ReloadPage
 
 // The default manga filter of this browser is stored in a cookie. The server pushes
 // updates, and the raw value is sent back on every LiveView join (including live navigation).
