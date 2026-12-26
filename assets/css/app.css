@@ -10,6 +10,71 @@
   grid-gap: 1rem;
 }
 
+@layer components {
+  /* 16px on phones, iOS zooms into inputs with smaller text */
+  .field {
+    @apply rounded-lg border border-gray-300 bg-white text-base text-zinc-900 placeholder:text-gray-400
+      focus:border-accent focus:ring-2 focus:ring-accent/40
+      dark:border-slate-600 dark:bg-[#15191e] dark:text-zinc-100 dark:placeholder:text-gray-500
+      dark:focus:border-accent-light sm:text-sm sm:leading-6;
+  }
+
+  .field-invalid {
+    @apply border-rose-500 dark:border-rose-400;
+  }
+}
+
+/* page loading indicator, js/app.js toggles the class on <html> */
+.page-loader {
+  height: 3px;
+  overflow: hidden;
+  opacity: 0;
+  color: #059669;
+  transition: opacity 200ms;
+}
+
+.page-loading .page-loader {
+  opacity: 1;
+}
+
+.page-loading .page-loader::after {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: 3px;
+  background-color: currentColor;
+  animation: page-loader 1.4s ease-in-out infinite;
+}
+
+/* the header is covered while a modal is open */
+body.overflow-hidden .page-loader-track {
+  position: fixed;
+}
+
+@keyframes page-loader {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loading .page-loader::after {
+    width: 100%;
+    animation: none;
+  }
+}
+
+/* the delay avoids a flash when the server answers right away */
+card > * {
+  transition: opacity 150ms;
+}
+
+card:has(.mark-as-read.phx-click-loading) > a,
+card:has(.mark-as-read.phx-click-loading) .card-info {
+  opacity: 0.5;
+  transition-delay: 100ms;
+}
+
 /* skip rendering off-screen cards; 150px is a placeholder until a card is first rendered */
 .card-section > card {
   content-visibility: auto;
@@ -62,11 +127,6 @@
     @apply text-zinc-800;
   }
 
-  .input-primary {
-    /* @apply text-neutral-800; */
-    @apply text-zinc-900 bg-zinc-100;
-  }
-
   .bg-base {
     background-color: #ECEFF4;
   }
@@ -107,11 +167,7 @@
     @apply text-zinc-100;
   }
 
-  .input-primary {
-    @apply text-zinc-100 bg-zinc-900;
-  }
-
-  .input-primary > input {
-    @apply border-zinc-100 ring-0;
+  .page-loader {
+    color: #8ff0c4;
   }
 }

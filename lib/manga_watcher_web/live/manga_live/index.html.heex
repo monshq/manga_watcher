@@ -43,14 +43,9 @@
               autocapitalize="off"
               spellcheck="false"
               phx-mounted={JS.focus()}
-              class="grow font-mono text-sm rounded-lg border-gray-300 dark:bg-slate-900 dark:border-gray-700 dark:text-white"
+              class="field min-w-0 grow font-mono"
             />
-            <button
-              type="submit"
-              class="px-3 py-2 rounded-lg font-semibold bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              Apply
-            </button>
+            <.button type="submit">Apply</.button>
           </form>
           <p :if={@query_error} id="filter-query-error" class="text-red-600 dark:text-red-400">
             {@query_error}
@@ -66,10 +61,14 @@
             />
           </div>
 
-          <form id="filter-base-form" phx-submit="save_base" class="flex items-center gap-2">
+          <form
+            id="filter-base-form"
+            phx-submit="save_base"
+            class="flex flex-wrap items-center gap-2"
+          >
             <label
               for="filter-base-input"
-              class="text-gray-500 dark:text-gray-400 whitespace-nowrap"
+              class="w-full text-gray-600 dark:text-gray-400 sm:w-auto"
             >
               Default on this browser
             </label>
@@ -82,18 +81,13 @@
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              class="grow font-mono text-sm rounded-lg border-gray-300 dark:bg-slate-900 dark:border-gray-700 dark:text-white"
+              class="field min-w-0 grow font-mono"
             />
-            <button
-              type="submit"
-              class="px-3 py-2 rounded-lg font-semibold border border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-slate-800"
-            >
-              Save
-            </button>
+            <.button type="submit" variant={:secondary}>Save</.button>
             <.link
               id="filter-show-all"
               patch={index_path(assigns, show_all: not @show_all)}
-              class="px-3 py-2 font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-500 whitespace-nowrap"
+              class="px-3 py-2 font-semibold text-accent hover:underline dark:text-accent-light whitespace-nowrap"
             >
               {if @show_all, do: "Use default", else: "Ignore default"}
             </.link>

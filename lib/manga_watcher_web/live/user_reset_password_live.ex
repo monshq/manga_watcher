@@ -5,7 +5,7 @@ defmodule MangaWatcherWeb.UserResetPasswordLive do
 
   def render(assigns) do
     ~H"""
-    <section class="flex-1 grid place-content-center">
+    <section class="flex-1 grid place-content-center text-primary">
       <div class="max-w-sm">
         <.header class="text-center">Reset Password</.header>
 

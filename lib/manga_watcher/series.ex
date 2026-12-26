@@ -254,6 +254,6 @@ defmodule MangaWatcher.Series do
   end
 
   def change_manga(%Manga{} = manga, attrs \\ %{}) do
-    Manga.pre_update_changeset(manga, attrs)
+    Manga.form_changeset(manga, attrs)
   end
 end

@@ -7,36 +7,75 @@ defmodule MangaWatcherWeb.WebsiteLive.FormComponent do
   def render(assigns) do
     ~H"""
     <div>
-      <header class="text-primary font-medium text-xl">
+      <h2 id="website-modal-title" class="mb-5 pr-10 text-lg font-semibold leading-6 text-primary">
         {@title}
-      </header>
+      </h2>
 
-      <.simple_form
+      <.form
         for={@form}
         id="website-form"
+        class="space-y-5"
         phx-target={@myself}
         phx-change="validate"
         phx-submit="save"
       >
-        <.input field={@form[:base_url]} type="text" label="Base url" autocomplete="off" />
-        <.input field={@form[:title_regex]} type="text" label="Title regex" />
-        <.input field={@form[:links_regex]} type="text" label="Links regex" />
-        <.input field={@form[:preview_regex]} type="text" label="Preview regex" />
         <.input
+          field={@form[:base_url]}
+          label="Website host"
+          placeholder="asurascans.com"
+          inputmode="url"
+          autocomplete="off"
+          autocapitalize="off"
+        />
+        <.selector_input
+          field={@form[:title_regex]}
+          label="Title selector"
+          hint="CSS selector of the manga name, has to match one element."
+        />
+        <.selector_input
+          field={@form[:links_regex]}
+          label="Chapter links selector"
+          hint="CSS selector of the links in the list of chapters."
+        />
+        <.selector_input
+          field={@form[:preview_regex]}
+          label="Cover selector"
+          hint="CSS selector of the cover image, has to match one element."
+        />
+        <.selector_input
           field={@form[:locked_regex]}
-          type="text"
-          label="Locked chapters regex (optional, captures chapter numbers in raw html)"
+          label="Locked chapters regex (optional)"
+          hint="Captures the numbers of chapters that can't be read yet from the page source."
         />
         <.input
           field={@form[:use_browser]}
           type="checkbox"
-          label="Download pages with the browser (for websites that block the app)"
+          label="Download pages with the browser"
+          hint="For websites that block the app."
         />
-        <:actions>
-          <.button phx-disable-with="Saving...">Save Website</.button>
-        </:actions>
-      </.simple_form>
+        <footer class="-mx-5 flex justify-end border-t border-gray-300 px-5 pt-4 dark:border-slate-700 sm:-mx-7 sm:px-7">
+          <.button type="submit" phx-disable-with="Saving…">Save</.button>
+        </footer>
+      </.form>
     </div>
+    """
+  end
+
+  attr :field, Phoenix.HTML.FormField, required: true
+  attr :label, :string, required: true
+  attr :hint, :string, required: true
+
+  defp selector_input(assigns) do
+    ~H"""
+    <.input
+      field={@field}
+      label={@label}
+      hint={@hint}
+      class="font-mono"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+    />
     """
   end
 

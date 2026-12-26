@@ -2,6 +2,9 @@
 
 <section class="min-h-screen flex flex-col items-center">
   <.global_header current_user={@current_user} />
+  <div class="page-loader-track sticky top-0 z-[60] h-0 w-full" aria-hidden="true">
+    <div class="page-loader"></div>
+  </div>
 
   <main
     id="content"

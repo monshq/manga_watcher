@@ -7,8 +7,8 @@ defmodule MangaWatcherWeb.MangaLiveTest do
   alias MangaWatcher.Series
   alias MangaWatcher.UserMangas
 
-  @create_attrs %{url: "http://mangasource.com", tags: "shoujo-ai, yuri"}
-  @update_attrs %{url: "http://mangasource.com", tags: "seinen"}
+  @create_attrs %{url: "http://mangasource.com"}
+  @update_attrs %{url: "http://mangasource.com"}
   @invalid_attrs %{url: ""}
 
   defp create_manga(opts) do
@@ -25,6 +25,13 @@ defmodule MangaWatcherWeb.MangaLiveTest do
 
     manga
   end
+
+  defp press(index_live, event, name) do
+    index_live |> element("#manga-tags") |> render_hook(event, %{"name" => name})
+  end
+
+  defp tag_names(manga),
+    do: Series.get_manga!(manga.id).tags |> Enum.map(& &1.name) |> Enum.sort()
 
   defp cookie(value), do: URI.encode(value, &URI.char_unreserved?/1)
 
@@ -53,13 +60,15 @@ defmodule MangaWatcherWeb.MangaLiveTest do
       {:ok, index_live, _html} = live(conn, ~p"/mangas")
 
       assert index_live |> element("a", "Add manga") |> render_click() =~
-               "New Manga"
+               "The page with the list of chapters"
 
       assert_patch(index_live, ~p"/mangas/new")
 
       assert index_live
              |> form("#manga-form", manga: @invalid_attrs)
              |> render_change() =~ "can&#39;t be blank"
+
+      press(index_live, "add_tag", "shoujo-ai, yuri")
 
       assert index_live
              |> form("#manga-form", manga: @create_attrs)
@@ -71,21 +80,22 @@ defmodule MangaWatcherWeb.MangaLiveTest do
       assert html =~ "Manga created successfully"
 
       m = Series.list_mangas() |> Enum.find(fn m -> m.url == @create_attrs[:url] end)
-      m = Series.get_manga!(m.id)
-      assert Enum.map_join(m.tags, ", ", fn t -> t.name end) == "shoujo-ai, yuri"
+      assert tag_names(m) == ["shoujo-ai", "yuri"]
     end
 
     test "updates manga in listing", %{conn: conn, manga: manga} do
       {:ok, index_live, _html} = live(conn, ~p"/mangas")
 
       assert index_live |> element("#mangas-#{manga.id} a", "Edit") |> render_click() =~
-               "Edit Manga"
+               "Last read chapter"
 
       assert_patch(index_live, ~p"/mangas/#{manga}/edit")
 
       assert index_live
              |> form("#manga-form", manga: @invalid_attrs)
              |> render_change() =~ "can&#39;t be blank"
+
+      press(index_live, "add_tag", "seinen")
 
       assert index_live
              |> form("#manga-form", manga: @update_attrs)
@@ -98,7 +108,83 @@ defmodule MangaWatcherWeb.MangaLiveTest do
 
       m = Series.get_manga!(manga.id)
       assert m.url == @update_attrs[:url]
-      assert Enum.map_join(m.tags, ", ", fn t -> t.name end) == "seinen"
+      assert tag_names(m) == ["seinen"]
+    end
+
+    test "suggests existing tags before creating a new one", %{
+      conn: conn,
+      manga: manga,
+      user: user
+    } do
+      manga_for_user_fixture(user, %{tags: "still-reading, seinen"})
+      tag_manga(manga, "seinen")
+      {:ok, index_live, _html} = live(conn, ~p"/mangas/#{manga}/edit")
+
+      index_live |> form("#manga-form", tag_query: "still") |> render_change()
+      assert has_element?(index_live, "#manga-tag-options button:first-child", "still-reading")
+      assert has_element?(index_live, "#manga-tag-options button", "Create new tag")
+
+      # enter picks the first suggestion
+      press(index_live, "pick_tag", "still")
+      refute has_element?(index_live, "#manga-tag-options")
+
+      index_live
+      |> element("#manga-tags button[aria-label='Remove tag seinen']")
+      |> render_click()
+
+      index_live |> form("#manga-form") |> render_submit()
+
+      assert tag_names(manga) == ["still-reading"]
+    end
+
+    test "doesn't create a tag that was typed but not confirmed", %{conn: conn, manga: manga} do
+      {:ok, index_live, _html} = live(conn, ~p"/mangas/#{manga}/edit")
+
+      assert index_live |> form("#manga-form", tag_query: "murim") |> render_submit() =~
+               "Create the tag “murim” or clear it"
+
+      assert tag_names(manga) == []
+
+      index_live |> element("#manga-tag-options button", "Create new tag") |> render_click()
+      index_live |> form("#manga-form") |> render_submit()
+      assert_patch(index_live, ~p"/mangas")
+      assert tag_names(manga) == ["murim"]
+    end
+
+    test "keeps the tags when the form is recovered", %{conn: conn, manga: manga} do
+      {:ok, index_live, _html} = live(conn, ~p"/mangas/#{manga}/edit")
+
+      index_live
+      |> element("#manga-tags")
+      |> render_hook("recover", %{
+        "manga" => %{"tags" => "josei, seinen", "name" => "Typed name"},
+        "tag_query" => ""
+      })
+
+      index_live |> form("#manga-form") |> render_submit()
+      assert tag_names(manga) == ["josei", "seinen"]
+      assert Series.get_manga!(manga.id).name == "Typed name"
+    end
+
+    test "updates the last read chapter", %{conn: conn, manga: manga, user: user} do
+      {:ok, index_live, _html} = live(conn, ~p"/mangas/#{manga}/edit")
+      assert has_element?(index_live, "#set-latest-chapter", "Set to 1")
+
+      form =
+        form(index_live, "#manga-form", manga: %{user_mangas: %{"0" => %{last_read_chapter: 1}}})
+
+      render_change(form)
+      refute has_element?(index_live, "#set-latest-chapter")
+
+      render_submit(form)
+      assert UserMangas.user_manga!(Series.get_manga!(manga.id), user.id).last_read_chapter == 1
+    end
+
+    test "says when a manga is already in the list", %{conn: conn, manga: manga} do
+      {:ok, index_live, _html} = live(conn, ~p"/mangas/new")
+
+      assert index_live |> form("#manga-form", manga: %{url: manga.url}) |> render_submit() =~
+               "is already in your list"
     end
 
     test "marks manga as read", %{conn: conn, manga: manga, user: user} do
@@ -328,7 +414,7 @@ defmodule MangaWatcherWeb.MangaLiveTest do
       index_live |> element("#mangas-#{manga.id} a", "Edit") |> render_click()
       assert_patch(index_live, ~p"/mangas/#{manga}/edit")
 
-      index_live |> form("#manga-form", manga: %{tags: "seinen"}) |> render_submit()
+      index_live |> form("#manga-form") |> render_submit()
       assert_patch(index_live, ~p"/mangas?q=seinen")
     end
 
@@ -336,7 +422,7 @@ defmodule MangaWatcherWeb.MangaLiveTest do
       {:ok, index_live, _html} = live(conn, ~p"/mangas")
 
       assert index_live |> element("#mangas-#{manga.id} a", "Edit") |> render_click() =~
-               "Edit Manga"
+               "Last read chapter"
 
       assert index_live |> element("#manga-form button", "Delete") |> render_click()
       refute has_element?(index_live, "#mangas-#{manga.id}")

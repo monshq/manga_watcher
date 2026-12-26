@@ -21,7 +21,8 @@ import { bindNavbarHamburger } from "./menu"
 // Establish Phoenix Socket and LiveView configuration.
 import { Socket } from "phoenix"
 import { LiveSocket } from "phoenix_live_view"
-import topbar from "../vendor/topbar"
+import { TagInput } from "./tag_input"
+import { bindImageFallback } from "./image_fallback"
 
 let Hooks = {};
 Hooks.NavbarMenu = {
@@ -30,41 +31,7 @@ Hooks.NavbarMenu = {
   }
 }
 
-Hooks.MangaForm = {
-  mounted() {
-    const form = this.el
-    const tagsInput = form.querySelector('input[name="manga[tags]"]')
-    const existingTags = new Set()
-
-    fetch('/api/tags')
-      .then(r => r.json())
-      .then(data => {
-        data.forEach(tag => existingTags.add(tag.name.toLowerCase()))
-      })
-      .catch(() => {
-        // If API fails, we'll still check on submit
-      })
-
-    form.addEventListener('submit', (e) => {
-      if (tagsInput && tagsInput.value.trim()) {
-        const newTags = tagsInput.value
-          .split(',')
-          .map(t => t.trim().toLowerCase())
-          .filter(t => t !== '' && !existingTags.has(t))
-
-        if (newTags.length > 0) {
-          const confirmed = window.confirm(
-            `Create new tag(s): ${newTags.join(', ')}?`
-          )
-          if (!confirmed) {
-            e.preventDefault()
-            e.stopPropagation()
-          }
-        }
-      }
-    })
-  }
-}
+Hooks.TagInput = TagInput
 
 // The default manga filter of this browser is stored in a cookie. The server pushes
 // updates, and the raw value is sent back on every LiveView join (including live navigation).
@@ -86,10 +53,24 @@ let liveSocket = new LiveSocket("/live", Socket, {
   hooks: Hooks
 })
 
-// Show progress bar on live navigation and form submits
-topbar.config({ barColors: { 0: "#29d" }, shadowColor: "rgba(0, 0, 0, .3)" })
-window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
-window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
+// Lets a button fill in an input as if the user typed the value
+window.addEventListener("mw:set-value", ({ target, detail }) => {
+  target.value = detail.value
+  target.dispatchEvent(new Event("input", { bubbles: true }))
+})
+
+// Show the loading bar on live navigation and form submits that take a while
+let pageLoadingTimer
+window.addEventListener("phx:page-loading-start", () => {
+  clearTimeout(pageLoadingTimer)
+  pageLoadingTimer = setTimeout(() => document.documentElement.classList.add("page-loading"), 300)
+})
+window.addEventListener("phx:page-loading-stop", () => {
+  clearTimeout(pageLoadingTimer)
+  document.documentElement.classList.remove("page-loading")
+})
+
+bindImageFallback()
 
 // connect if there are any LiveViews on the page
 liveSocket.connect()

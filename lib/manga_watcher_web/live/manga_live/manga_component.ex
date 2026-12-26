@@ -81,10 +81,11 @@ defmodule MangaWatcherWeb.MangaLive.MangaComponent do
           loading="lazy"
           decoding="async"
           class="object-cover"
+          data-fallback={~p"/images/default_preview.jpg"}
         />
       </.link>
       <div class="grow flex flex-col justify-between">
-        <div>
+        <div class="card-info">
           <.link target="_blank" href={@manga.url} class="font-medium dark:text-white">
             {@manga.name}
           </.link>
@@ -103,9 +104,14 @@ defmodule MangaWatcherWeb.MangaLive.MangaComponent do
               type="button"
               phx-click="mark_as_read"
               phx-value-id={@manga.id}
-              class="inline-flex items-center gap-x-2 text-sm font-semibold rounded-lg border border-transparent text-blue-800 hover:text-blue-800 disabled:opacity-50 disabled:pointer-events-none dark:text-blue-500 dark:hover:text-blue-400 dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600"
+              class="mark-as-read grid items-center text-sm font-semibold rounded-lg border border-transparent phx-click-loading:pointer-events-none text-blue-800 hover:text-blue-800 disabled:opacity-50 disabled:pointer-events-none dark:text-blue-500 dark:hover:text-blue-400 dark:focus:outline-none dark:focus:ring-1 dark:focus:ring-gray-600"
             >
-              ✔️ Mark as read
+              <span class="col-start-1 row-start-1 phx-click-loading:invisible">
+                ✔️ Mark as read
+              </span>
+              <span class="invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-x-1.5 phx-click-loading:visible">
+                <.icon name="hero-arrow-path" class="h-4 w-4 animate-spin" /> Saving
+              </span>
             </button>
           <% end %>
           <.edit_button manga={@manga} />

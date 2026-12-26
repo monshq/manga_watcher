@@ -41,7 +41,7 @@ defmodule MangaWatcherWeb.CoreComponents do
   attr :id, :string, required: true
   attr :show, :boolean, default: false
   attr :on_cancel, JS, default: %JS{}
-  slot :inner_block, required: true
+  slot :inner_block, required: true, doc: "should have a heading with the id `<modal id>-title`"
 
   def modal(assigns) do
     ~H"""
@@ -60,25 +60,24 @@ defmodule MangaWatcherWeb.CoreComponents do
       <div
         class="fixed inset-0 overflow-y-auto"
         aria-labelledby={"#{@id}-title"}
-        aria-describedby={"#{@id}-description"}
         role="dialog"
         aria-modal="true"
         tabindex="0"
       >
-        <div class="flex min-h-full items-center justify-center">
-          <div class="w-full max-w-3xl p-4 sm:p-6 lg:py-8">
+        <div class="flex min-h-full items-start justify-center sm:items-center">
+          <div class="w-full max-w-xl p-2 sm:p-6 lg:py-8">
             <.focus_wrap
               id={"#{@id}-container"}
               phx-window-keydown={JS.exec("data-cancel", to: "##{@id}")}
               phx-key="escape"
               phx-click-away={JS.exec("data-cancel", to: "##{@id}")}
-              class="bg-base text-primary shadow-zinc-700/10 ring-zinc-700/10 relative hidden rounded-2xl p-14 shadow-lg ring-1 transition"
+              class="bg-base text-primary shadow-zinc-700/10 ring-zinc-700/10 relative hidden rounded-xl p-5 shadow-lg ring-1 transition dark:ring-slate-600/60 sm:p-7"
             >
-              <div class="absolute top-6 right-5">
+              <div class="absolute right-2 top-2 sm:right-3 sm:top-3">
                 <button
                   phx-click={JS.exec("data-cancel", to: "##{@id}")}
                   type="button"
-                  class="-m-3 flex-none p-3 opacity-20 hover:opacity-40"
+                  class="flex-none p-3 opacity-60 hover:opacity-100"
                   aria-label={gettext("close")}
                 >
                   <.icon name="hero-x-mark-solid" class="h-5 w-5" />
@@ -202,7 +201,7 @@ defmodule MangaWatcherWeb.CoreComponents do
   def simple_form(assigns) do
     ~H"""
     <.form :let={f} for={@for} as={@as} {@rest}>
-      <div class="mt-10 space-y-8">
+      <div class="mt-8 space-y-6">
         {render_slot(@inner_block, f)}
         <div :for={action <- @actions} class="mt-2 flex items-center justify-between gap-6">
           {render_slot(action, f)}
@@ -221,6 +220,7 @@ defmodule MangaWatcherWeb.CoreComponents do
       <.button phx-click="go" class="ml-2">Send!</.button>
   """
   attr :type, :string, default: nil
+  attr :variant, :atom, default: :primary, values: [:primary, :secondary, :danger]
   attr :class, :string, default: nil
   attr :rest, :global, include: ~w(disabled form name value)
 
@@ -228,18 +228,34 @@ defmodule MangaWatcherWeb.CoreComponents do
 
   def button(assigns) do
     ~H"""
-    <button
-      type={@type}
-      class={[
-        "phx-submit-loading:opacity-75 rounded-lg bg-zinc-900 hover:bg-zinc-700 py-2 px-3",
-        "text-sm font-semibold leading-6 text-white active:text-white/80",
-        @class
-      ]}
-      {@rest}
-    >
+    <button type={@type} class={[button_class(@variant), @class]} {@rest}>
       {render_slot(@inner_block)}
     </button>
     """
+  end
+
+  @doc """
+  Classes of a button, for links that should look like one.
+  """
+  def button_class(variant \\ :primary) do
+    [
+      "inline-flex items-center justify-center gap-x-2 whitespace-nowrap rounded-lg border px-3 py-2",
+      "text-sm font-semibold leading-5 disabled:pointer-events-none disabled:opacity-60",
+      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-light",
+      "phx-submit-loading:opacity-75 phx-click-loading:pointer-events-none",
+      variant_class(variant)
+    ]
+  end
+
+  defp variant_class(:primary),
+    do: "border-transparent bg-accent text-white hover:bg-accent-hover"
+
+  defp variant_class(:secondary) do
+    "border-gray-300 text-primary hover:bg-black/5 dark:border-slate-600 dark:hover:bg-white/5"
+  end
+
+  defp variant_class(:danger) do
+    "border-transparent text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
   end
 
   @doc """
@@ -270,6 +286,8 @@ defmodule MangaWatcherWeb.CoreComponents do
   attr :id, :any, default: nil
   attr :name, :any
   attr :label, :string, default: nil
+  attr :class, :string, default: nil, doc: "extra classes of a text input"
+  attr :hint, :string, default: nil, doc: "an explanation shown below the input"
   attr :value, :any
 
   attr :type, :string,
@@ -295,7 +313,7 @@ defmodule MangaWatcherWeb.CoreComponents do
   def input(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
     assigns
     |> assign(field: nil, id: assigns.id || field.id)
-    |> assign(:errors, Enum.map(field.errors, &translate_error(&1)))
+    |> assign(:errors, field |> visible_errors() |> Enum.map(&translate_error/1))
     |> assign_new(:name, fn -> if assigns.multiple, do: field.name <> "[]", else: field.name end)
     |> assign_new(:value, fn -> field.value end)
     |> input()
@@ -306,8 +324,8 @@ defmodule MangaWatcherWeb.CoreComponents do
       assign_new(assigns, :checked, fn -> Phoenix.HTML.Form.normalize_value("checkbox", value) end)
 
     ~H"""
-    <div phx-feedback-for={@name}>
-      <label class="flex items-center gap-4 text-sm leading-6 input-primary">
+    <div>
+      <label class="flex items-center gap-3 text-sm font-semibold leading-6 text-primary">
         <input type="hidden" name={@name} value="false" />
         <input
           type="checkbox"
@@ -315,11 +333,13 @@ defmodule MangaWatcherWeb.CoreComponents do
           name={@name}
           value="true"
           checked={@checked}
-          class="rounded text-zinc-900 focus:ring-0"
+          aria-describedby={@hint && "#{@id}-hint"}
+          class="rounded border-gray-300 text-accent focus:ring-2 focus:ring-accent/40 focus:ring-offset-0 dark:border-slate-600 dark:bg-[#15191e] dark:checked:bg-accent"
           {@rest}
         />
         {@label}
       </label>
+      <.hint :if={@hint} id={"#{@id}-hint"} class="ml-7">{@hint}</.hint>
       <.error :for={msg <- @errors}>{msg}</.error>
     </div>
     """
@@ -327,12 +347,12 @@ defmodule MangaWatcherWeb.CoreComponents do
 
   def input(%{type: "select"} = assigns) do
     ~H"""
-    <div phx-feedback-for={@name}>
+    <div>
       <.label for={@id}>{@label}</.label>
       <select
         id={@id}
         name={@name}
-        class="mt-2 block w-full rounded-md border border-gray-300 bg-white shadow-sm focus:border-zinc-400 focus:ring-0 sm:text-sm"
+        class="field mt-1.5 block w-full"
         multiple={@multiple}
         {@rest}
       >
@@ -346,16 +366,14 @@ defmodule MangaWatcherWeb.CoreComponents do
 
   def input(%{type: "textarea"} = assigns) do
     ~H"""
-    <div phx-feedback-for={@name}>
+    <div>
       <.label for={@id}>{@label}</.label>
       <textarea
         id={@id}
         name={@name}
         class={[
-          "mt-2 block w-full rounded-lg text-zinc-900 focus:ring-0 sm:text-sm sm:leading-6",
-          "min-h-[6rem] phx-no-feedback:border-zinc-300 phx-no-feedback:focus:border-zinc-400",
-          @errors == [] && "border-zinc-300 focus:border-zinc-400",
-          @errors != [] && "border-rose-400 focus:border-rose-400"
+          "field mt-1.5 block w-full min-h-[6rem]",
+          @errors != [] && "field-invalid"
         ]}
         {@rest}
       ><%= Phoenix.HTML.Form.normalize_value("textarea", @value) %></textarea>
@@ -367,23 +385,44 @@ defmodule MangaWatcherWeb.CoreComponents do
   # All other inputs text, datetime-local, url, password, etc. are handled here...
   def input(assigns) do
     ~H"""
-    <div phx-feedback-for={@name}>
+    <div>
       <.label for={@id}>{@label}</.label>
       <input
         type={@type}
         name={@name}
         id={@id}
         value={Phoenix.HTML.Form.normalize_value(@type, @value)}
+        aria-describedby={@hint && "#{@id}-hint"}
         class={[
-          "mt-2 block w-full rounded-lg input-primary focus:ring-0 sm:text-sm sm:leading-6",
-          "phx-no-feedback:border-zinc-300 phx-no-feedback:focus:border-zinc-400",
-          @errors == [] && "border-zinc-300 focus:border-zinc-400",
-          @errors != [] && "border-rose-400 focus:border-rose-400"
+          "field mt-1.5 block w-full",
+          @errors != [] && "field-invalid",
+          @class
         ]}
         {@rest}
       />
+      <.hint :if={@hint} id={"#{@id}-hint"}>{@hint}</.hint>
       <.error :for={msg <- @errors}>{msg}</.error>
     </div>
+    """
+  end
+
+  # Errors of inputs the user has not touched yet are hidden. An input outside of
+  # the form params (e.g. the current password) is only validated on submit.
+  defp visible_errors(field) do
+    if used_input?(field) or not is_map_key(field.form.params, to_string(field.field)),
+      do: field.errors,
+      else: []
+  end
+
+  attr :id, :string, required: true
+  attr :class, :string, default: nil
+  slot :inner_block, required: true
+
+  defp hint(assigns) do
+    ~H"""
+    <p id={@id} class={["mt-1 text-sm text-gray-600 dark:text-gray-400", @class]}>
+      {render_slot(@inner_block)}
+    </p>
     """
   end
 
@@ -408,7 +447,7 @@ defmodule MangaWatcherWeb.CoreComponents do
 
   def error(assigns) do
     ~H"""
-    <p class="mt-3 flex gap-3 text-sm leading-6 text-rose-600 phx-no-feedback:hidden">
+    <p class="mt-1.5 flex gap-1.5 text-sm leading-6 text-rose-700 dark:text-rose-300">
       <.icon name="hero-exclamation-circle-mini" class="mt-0.5 h-5 w-5 flex-none" />
       {render_slot(@inner_block)}
     </p>

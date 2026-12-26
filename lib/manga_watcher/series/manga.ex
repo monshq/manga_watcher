@@ -63,6 +63,13 @@ defmodule MangaWatcher.Series.Manga do
   end
 
   @doc false
+  def form_changeset(manga, attrs) do
+    manga
+    |> pre_update_changeset(attrs)
+    |> put_user_mangas_if_present(attrs)
+  end
+
+  @doc false
   def update_changeset(manga, attrs) do
     manga
     |> pre_update_changeset(attrs)

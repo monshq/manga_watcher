@@ -48,7 +48,7 @@ defmodule MangaWatcherWeb.WebsiteLiveTest do
       {:ok, index_live, _html} = live(conn, ~p"/websites")
 
       assert index_live |> element("a", "Create") |> render_click() =~
-               "New Website"
+               "Title selector"
 
       assert_patch(index_live, ~p"/websites/new")
 
@@ -65,6 +65,21 @@ defmodule MangaWatcherWeb.WebsiteLiveTest do
       html = render(index_live)
       assert html =~ "Website created successfully"
       assert html =~ "some.base.url"
+    end
+
+    test "hides errors of inputs that were not touched yet", %{conn: conn} do
+      {:ok, index_live, _html} = live(conn, ~p"/websites/new")
+
+      params =
+        for field <- ~w(title_regex links_regex preview_regex),
+            name <- [field, "_unused_" <> field],
+            into: %{"base_url" => "h"},
+            do: {name, ""}
+
+      change = &(index_live |> element("#website-form") |> render_change(%{"website" => &1}))
+
+      refute change.(params) =~ "can&#39;t be blank"
+      assert change.(Map.delete(params, "_unused_title_regex")) =~ "can&#39;t be blank"
     end
 
     test "updates website in listing", %{conn: conn, website: website} do
